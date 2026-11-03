@@ -17,7 +17,6 @@ SELECT * FROM bookings ORDER BY id DESC;
 SELECT * FROM productions WHERE genre = ? ORDER BY premiere_date, id;
 
 -- name: bookings_by_status
--- 0: активные, 1: отменённые.
 SELECT * FROM bookings WHERE is_cancelled = ? ORDER BY id DESC;
 
 -- name: schedule

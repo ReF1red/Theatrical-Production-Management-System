@@ -3,7 +3,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
-DATA_SOURCE = os.environ.get("THEATRE_DATA_SOURCE", "sqlite")
+DATA_SOURCE = os.environ.get("THEATRE_DATA_SOURCE", "orm")
 SQLITE_PATH = Path(os.environ.get(
     "THEATRE_SQLITE_PATH", str(DATA_DIR / "theatre.sqlite"),
 ))
@@ -42,10 +42,20 @@ TEMPLATES = [
 ]
 WSGI_APPLICATION = "theatre.wsgi.application"
 ASGI_APPLICATION = "theatre.asgi.application"
-DATABASES = {}
+DATABASES = {"default": {
+    "ENGINE": "django.db.backends.sqlite3",
+    "NAME": os.environ.get(
+        "THEATRE_ORM_PATH", str(DATA_DIR / "theatre_orm.sqlite3"),
+    ),
+}}
 LANGUAGE_CODE = "ru-ru"
 TIME_ZONE = "Europe/Moscow"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "/static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+if DEBUG and DATA_SOURCE == "orm":
+    INSTALLED_APPS += ["debug_toolbar"]
+    MIDDLEWARE.insert(0, "debug_toolbar.middleware.DebugToolbarMiddleware")
+    INTERNAL_IPS = ["127.0.0.1"]

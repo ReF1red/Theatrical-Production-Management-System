@@ -1,58 +1,64 @@
+from django.db.models import Count, Q, Sum
 from django.shortcuts import render
 from django.utils import timezone
 
-from db.database import fetch
-from models.bookings import get_booking_statistics
-from models.shows import sort_shows
+from performances.models import Show
+from repertoire.models import Production
+from reservations.models import Booking
+from reservations.queries import booking_statistics
 
-from .data import project_view
+from . import legacy_views
+from .data import orm_view
 
 
-@project_view
-def index(request, data, conn=None):
-    stats = get_booking_statistics(data.bookings)
-    counters = (
-        fetch(conn, "counters")[0] if conn is not None else {
-            "productions": len(data.productions), "shows": len(data.shows),
-            "active": stats["count"],
-        }
-    )
-    upcoming = [show for show in sort_shows(data.shows)
-                if show.datetime.date() >= timezone.localdate()][:3]
-    return render(request, "homepage/index.html", {
-        "title": "Главная", "section": "home", "counters": counters,
-        "upcoming": upcoming, "productions": data.productions[:2],
+@orm_view(legacy_views.index)
+def index(request):
+    return render(request, 'homepage/index.html', {
+        'title': 'Главная', 'section': 'home',
+        'counters': {
+            'productions': Production.objects.count(),
+            'shows': Show.objects.count(),
+            'active': Booking.objects.exclude(is_cancelled=True).count(),
+        },
+        'upcoming': Show.objects.select_related('production').filter(
+            datetime__date__gte=timezone.localdate(),
+        )[:3],
+        'productions': Production.objects.all()[:2],
     })
 
 
-@project_view
-def statistics(request, data, conn=None):
-    if conn is None:
-        return render(request, "homepage/statistics.html", {
-            "title": "Статистика", "section": "statistics",
-        })
-    raw_threshold = request.GET.get("threshold", "0")
+@orm_view(legacy_views.statistics)
+def statistics(request):
     try:
-        threshold = int(raw_threshold)
+        threshold = int(request.GET.get('threshold', '0'))
         if not 0 <= threshold <= 1_000_000:
             raise ValueError
     except ValueError:
-        return render(request, "homepage/statistics.html", {
-            "title": "Статистика", "section": "statistics",
-            "error": "Введите порог от 0 до 1000000.",
+        return render(request, 'homepage/statistics.html', {
+            'error': 'Введите порог от 0 до 1000000.',
+            'title': 'Статистика', 'section': 'statistics',
         }, status=400)
-    return render(request, "homepage/statistics.html", {
-        "title": "Статистика", "section": "statistics",
-        "stats": fetch(conn, "booking_statistics")[0],
-        "productions": fetch(conn, "production_statistics"),
-        "halls": fetch(conn, "hall_statistics"),
-        "popular": fetch(conn, "popular_productions", (threshold,)),
-        "threshold": threshold,
+    active = Q(shows__bookings__is_cancelled=False)
+    productions = Production.objects.annotate(
+        show_count=Count('shows', distinct=True),
+        booking_count=Count('shows__bookings', filter=active),
+        revenue=Sum('shows__bookings__price', filter=active, default=0),
+    ).order_by('-booking_count', 'pk')
+    halls = Show.objects.order_by().values('hall').annotate(
+        show_count=Count('pk', distinct=True),
+        booking_count=Count('bookings',
+                            filter=Q(bookings__is_cancelled=False)),
+        revenue=Sum('bookings__price',
+                    filter=Q(bookings__is_cancelled=False), default=0),
+    ).order_by('hall')
+    return render(request, 'homepage/statistics.html', {
+        'title': 'Статистика', 'section': 'statistics',
+        'stats': booking_statistics(), 'productions': productions,
+        'halls': halls, 'popular': productions.filter(
+            booking_count__gt=threshold,
+        ), 'threshold': threshold,
     })
 
 
 def page_not_found(request, exception):
-    return render(request, "404.html", {
-        "title": "Страница не найдена",
-        "back_route": "homepage:index", "back_label": "На главную",
-    }, status=404)
+    return legacy_views.page_not_found(request, exception)

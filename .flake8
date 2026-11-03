@@ -1,3 +1,6 @@
 [flake8]
-exclude = .git,__pycache__,.venv,venv,.pytest_cache
+exclude = .git,__pycache__,.venv,venv,.pytest_cache,practicum
+extend-exclude = migrations
+select = E,W,F
+extend-ignore = W503
 max-line-length = 79

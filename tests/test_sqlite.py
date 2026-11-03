@@ -6,7 +6,6 @@ from unittest.mock import patch
 
 import pytest
 from django.test import Client, override_settings
-from django.test.utils import setup_test_environment, teardown_test_environment
 
 from db.database import QUERIES, connect, fetch
 from db.import_json import import_json
@@ -165,17 +164,13 @@ def test_invalid_search_parameters(url, sql_data):
 
 
 def test_templates_and_static_assets(sql_data):
-    setup_test_environment()
-    try:
-        response = Client().get("/productions/")
-        names = {template.name for template in response.templates}
-        assert {"base.html", "includes/navigation.html",
-                "includes/production_card.html"} <= names
-        assert len(response.context["productions"]) == 2
-        for asset in ("style.css", "theatre.svg", "main.js"):
-            assert f"/static/homepage/{asset}" in response.content.decode()
-    finally:
-        teardown_test_environment()
+    response = Client().get("/productions/")
+    names = {template.name for template in response.templates}
+    assert {"base.html", "includes/navigation.html",
+            "includes/production_card.html"} <= names
+    assert len(response.context["productions"]) == 2
+    for asset in ("style.css", "theatre.svg", "main.js"):
+        assert f"/static/homepage/{asset}" in response.content.decode()
 
 
 def test_missing_database_returns_503_without_creating_file(tmp_path):

@@ -36,7 +36,6 @@ def import_json(
             if not rows:
                 continue
             columns = list(rows[0])
-            # Имена полей заданы моделями.
             placeholders = ", ".join("?" for _ in columns)
             statement = (
                 "INSERT INTO " + table + " (" + ", ".join(columns)

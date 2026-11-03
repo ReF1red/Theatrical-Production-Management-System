@@ -1,57 +1,55 @@
-from django.shortcuts import render
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, render
 
-from db.database import fetch
-from db.repository import production_from_row
-from homepage.data import project_view
-from homepage.presentation import missing_object
-from models.casting import find_suitable_actors
-from models.productions import get_production_by_id, sort_productions
+from homepage.data import orm_view
+
+from . import legacy_views
+from .models import Actor, Production
 
 
-@project_view
-def productions(request, data, conn=None):
-    genre = request.GET.get("genre", "").strip()
-    items = sort_productions(data.productions)
+@orm_view(legacy_views.productions)
+def productions(request):
+    genre = request.GET.get('genre', '').strip()
+    query = request.GET.get('q', '').strip()
+    sort = request.GET.get('sort', 'premiere')
+    ordering = {'premiere': ('premiere_date', 'pk'), 'title': ('title', 'pk')}
+    if sort not in ordering or len(query) > 256 or len(genre) > 100:
+        return render(request, '400.html', status=400)
+    items = Production.objects.all()
     if genre:
-        items = (
-            [production_from_row(row) for row in
-             fetch(conn, "productions_by_genre", (genre,))]
-            if conn is not None else
-            [item for item in items if item.genre == genre]
+        items = items.filter(genre=genre)
+    if query:
+        items = items.filter(
+            Q(title__icontains=query) | Q(author__icontains=query)
+            | Q(genre__icontains=query),
         )
-    return render(request, "repertoire/production_list.html", {
-        "title": "Репертуар новый", "section": "productions",
-        "productions": items, "genre": genre,
-        "genres": sorted({item.genre for item in data.productions}),
+    return render(request, 'repertoire/production_list.html', {
+        'title': 'Репертуар', 'section': 'productions',
+        'productions': items.order_by(*ordering[sort]),
+        'genre': genre, 'q': query, 'sort': sort,
+        'genres': Production.objects.order_by('genre').values_list(
+            'genre', flat=True,
+        ).distinct(),
     })
 
 
-@project_view
-def production_detail(request, production_id, data, conn=None):
-    production = get_production_by_id(data.productions, production_id)
-    if production is None:
-        return missing_object(request, "Постановка не найдена",
-                              "repertoire:productions", "К репертуару")
-    matches = (fetch(conn, "suitable_actors", (production_id,))
-               if conn is not None else None)
+@orm_view(legacy_views.production_detail)
+def production_detail(request, production_id):
+    production = get_object_or_404(Production, pk=production_id)
     roles = []
-    for role in data.roles:
-        if role.production is production:
-            names = ([row["name"] for row in matches
-                      if row["role_id"] == role.id] if matches is not None
-                     else [actor.name for actor in
-                           find_suitable_actors(data.actors, role)])
-            roles.append({"role": role, "actors": names})
-    return render(request, "repertoire/production_detail.html", {
-        "title": production.title, "section": "productions",
-        "production": production, "roles": roles,
-        "shows": sorted(
-            [show for show in data.shows if show.production is production],
-            key=lambda show: show.datetime,
-        ),
-        "readiness": [
-            ("Репетиции", production.rehearsals_done),
-            ("Костюмы", production.costumes_ready),
-            ("Декорации", production.scenery_ready),
+    for role in production.roles.all():
+        actors = Actor.objects.filter(
+            gender=role.required_gender,
+            age__range=(role.min_age, role.max_age),
+        ).values_list('name', flat=True)
+        roles.append({'role': role, 'actors': actors})
+    return render(request, 'repertoire/production_detail.html', {
+        'title': production.title, 'section': 'productions',
+        'production': production, 'roles': roles,
+        'shows': production.shows.all(),
+        'readiness': [
+            ('Репетиции', production.rehearsals_done),
+            ('Костюмы', production.costumes_ready),
+            ('Декорации', production.scenery_ready),
         ],
     })
