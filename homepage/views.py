@@ -18,7 +18,7 @@ def index(request):
         'counters': {
             'productions': Production.objects.count(),
             'shows': Show.objects.count(),
-            'active': Booking.objects.exclude(is_cancelled=True).count(),
+            'active': Booking.objects.active().count(),
         },
         'upcoming': Show.objects.select_related('production').filter(
             datetime__date__gte=timezone.localdate(),
@@ -38,7 +38,7 @@ def statistics(request):
             'error': 'Введите порог от 0 до 1000000.',
             'title': 'Статистика', 'section': 'statistics',
         }, status=400)
-    active = Q(shows__bookings__is_cancelled=False)
+    active = Q(shows__bookings__status='active')
     productions = Production.objects.annotate(
         show_count=Count('shows', distinct=True),
         booking_count=Count('shows__bookings', filter=active),
@@ -47,9 +47,9 @@ def statistics(request):
     halls = Show.objects.order_by().values('hall').annotate(
         show_count=Count('pk', distinct=True),
         booking_count=Count('bookings',
-                            filter=Q(bookings__is_cancelled=False)),
+                            filter=Q(bookings__status='active')),
         revenue=Sum('bookings__price',
-                    filter=Q(bookings__is_cancelled=False), default=0),
+                    filter=Q(bookings__status='active'), default=0),
     ).order_by('hall')
     return render(request, 'homepage/statistics.html', {
         'title': 'Статистика', 'section': 'statistics',

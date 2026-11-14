@@ -1,4 +1,6 @@
 from django.db.models import Q
+from django.conf import settings
+from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 
 from homepage.data import orm_view
@@ -53,3 +55,10 @@ def production_detail(request, production_id):
             ('Декорации', production.scenery_ready),
         ],
     })
+
+
+def production_by_slug(request, slug):
+    if settings.DATA_SOURCE != 'orm':
+        raise Http404
+    production = get_object_or_404(Production, slug=slug)
+    return production_detail(request, production.pk)

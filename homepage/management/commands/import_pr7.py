@@ -46,6 +46,9 @@ class Command(BaseCommand):
                         )
                     if model is Booking:
                         values['price'] = Decimal(str(item.price))
+                        cancelled = values.pop('is_cancelled')
+                        values['status'] = ('cancelled' if cancelled
+                                            else 'active')
                     obj = model(**values)
                     obj.full_clean()
                     obj.save(force_insert=True)

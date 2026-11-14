@@ -164,3 +164,102 @@ def test_transfer_rolls_back_on_late_error(db):
             call_command('import_pr7', source=SOURCE, stdout=StringIO())
     assert not Production.objects.exists()
     assert not Show.objects.exists()
+
+
+def test_pr10_statuses_slug_and_generated_field(orm_data):
+    booking = Booking.objects.get(pk=1)
+    booking.status = Booking.Status.COMPLETED
+    booking.save()
+    assert Booking.objects.completed().count() == 1
+    assert not Booking.objects.active().exists()
+    assert Booking.objects.for_date('2026-10-20').count() == 1
+    assert Show.objects.with_availability().get(pk=1).available == 120
+    assert booking_statistics()['completed_count'] == 1
+    assert booking_statistics()['revenue'] == 0
+    response = orm_data.get('/bookings/?status=completed')
+    assert len(response.context['bookings']) == 1
+    production = Production.objects.get(pk=1)
+    assert production.slug.startswith('vishnevyy-sad-')
+    assert orm_data.get(production.get_absolute_url()).status_code == 200
+    assert orm_data.get('/productions/unknown-slug/').status_code == 404
+    show = Show.objects.get(pk=1)
+    assert show.is_large is True
+    show.capacity = 80
+    show.save()
+    show.refresh_from_db()
+    assert show.is_large is False
+
+
+def test_pr10_admin(orm_data, django_user_model):
+    user = django_user_model.objects.create_superuser(
+        username='admin-test', password='test-password',
+    )
+    assert orm_data.get('/admin/').status_code == 302
+    orm_data.force_login(user)
+    for url in ('/admin/', '/admin/repertoire/production/',
+                '/admin/repertoire/actor/', '/admin/repertoire/role/',
+                '/admin/performances/show/1/change/',
+                '/admin/reservations/booking/?q=Вишнёвый&status=active'):
+        response = orm_data.get(url)
+        assert response.status_code == 200
+    response = orm_data.post('/admin/reservations/booking/add/', {
+        'show': 1, 'seat_number': 121, 'zone': 1, 'category': 'полный',
+        'price': 100, 'status': 'active', '_save': 'Сохранить',
+    })
+    assert response.status_code == 200
+    assert 'Место вне вместимости' in response.content.decode()
+    assert Booking.objects.count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_pr10_data_migration():
+    from datetime import date, datetime
+    from django.db.migrations.executor import MigrationExecutor
+    from django.utils import timezone
+
+    executor = MigrationExecutor(connection)
+    leaves = executor.loader.graph.leaf_nodes()
+    old = [('reservations', '0001_initial')]
+    executor.migrate(old)
+    try:
+        state = executor.loader.project_state(old).apps
+        old_booking = state.get_model('reservations', 'Booking')
+        production = Production.objects.create(
+            title='Миграция', author='Автор', genre='драма',
+            premiere_date=date(2026, 1, 1),
+        )
+        show = Show.objects.create(
+            production=production, datetime=timezone.make_aware(
+                datetime(2026, 1, 1, 19)), hall='Тест', capacity=10,
+        )
+        for seat, cancelled in ((1, False), (2, True)):
+            old_booking.objects.create(
+                show_id=show.pk, seat_number=seat, zone=1,
+                category='полный', price=100, is_cancelled=cancelled,
+            )
+        executor = MigrationExecutor(connection)
+        executor.migrate(leaves)
+        assert list(Booking.objects.order_by('seat_number').values_list(
+            'status', flat=True,
+        )) == ['active', 'cancelled']
+    finally:
+        MigrationExecutor(connection).migrate(leaves)
+
+
+def test_pr10_inline_duplicate_seats(orm_data):
+    from django.forms.models import inlineformset_factory
+    from performances.admin import BookingInlineFormSet
+
+    factory = inlineformset_factory(
+        Show, Booking, formset=BookingInlineFormSet,
+        fields=('seat_number', 'zone', 'category', 'price', 'status'),
+        extra=2,
+    )
+    data = {'bookings-TOTAL_FORMS': '2', 'bookings-INITIAL_FORMS': '0'}
+    for i in range(2):
+        for key, value in {'seat_number': 20, 'zone': 1, 'category': 'полный',
+                           'price': 100, 'status': 'active'}.items():
+            data[f'bookings-{i}-{key}'] = value
+    formset = factory(data=data, instance=Show.objects.get(pk=1))
+    assert not formset.is_valid()
+    assert 'одного места' in str(formset.non_form_errors())

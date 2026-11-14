@@ -20,3 +20,4 @@ Thumbs.db
 *.sqlite-shm
 
 /docs/
+/output/private/

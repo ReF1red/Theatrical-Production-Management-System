@@ -3,7 +3,27 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 
+class BookingQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(status=self.model.Status.ACTIVE)
+
+    def cancelled(self):
+        return self.filter(status=self.model.Status.CANCELLED)
+
+    def completed(self):
+        return self.filter(status=self.model.Status.COMPLETED)
+
+    def for_date(self, value):
+        return self.filter(show__datetime__date=value)
+
+
 class Booking(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = 'active', 'Активно'
+        CANCELLED = 'cancelled', 'Отменено'
+        COMPLETED = 'completed', 'Завершено'
+
+    objects = BookingQuerySet.as_manager()
     show = models.ForeignKey(
         'performances.Show', on_delete=models.PROTECT,
         related_name='bookings', verbose_name='Показ',
@@ -22,14 +42,17 @@ class Booking(models.Model):
         'Цена', max_digits=12, decimal_places=2,
         validators=[MinValueValidator(0)],
     )
-    is_cancelled = models.BooleanField('Отменено', default=False)
+    status = models.CharField('Статус', max_length=10, choices=Status.choices,
+                              default=Status.ACTIVE)
 
     class Meta:
+        verbose_name = 'бронирование'
+        verbose_name_plural = 'Бронирования'
         ordering = ('-pk',)
         constraints = [
             models.UniqueConstraint(
                 fields=('show', 'seat_number'),
-                condition=models.Q(is_cancelled=False),
+                condition=models.Q(status='active'),
                 name='unique_active_booking_seat',
             ),
             models.CheckConstraint(condition=models.Q(seat_number__gt=0),
@@ -57,11 +80,11 @@ class Booking(models.Model):
         return super().save(*args, **kwargs)
 
     def cancel(self):
-        self.is_cancelled = True
-        self.save(update_fields=('is_cancelled',))
+        self.status = self.Status.CANCELLED
+        self.save(update_fields=('status',))
 
     def get_status(self):
-        return 'Отменено' if self.is_cancelled else 'Активно'
+        return self.get_status_display()
 
     def __str__(self):
         return f'Бронь #{self.pk}, место {self.seat_number}'

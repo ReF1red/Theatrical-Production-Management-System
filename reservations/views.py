@@ -28,20 +28,22 @@ def bookings(request):
     show_id = request.GET.get('show', '')
     items = Booking.objects.select_related('show__production')
     try:
-        if (status not in {'all', 'active', 'cancelled'}
+        if (status not in {'all', 'active', 'cancelled', 'completed'}
                 or sort not in ORDERING):
             raise ValueError
         if len(query) > 256:
             raise ValueError
         if status == 'active':
-            items = items.exclude(is_cancelled=True)
+            items = items.active()
         elif status == 'cancelled':
-            items = items.filter(is_cancelled=True)
+            items = items.cancelled()
+        elif status == 'completed':
+            items = items.completed()
         if selected_date:
             parsed = date.fromisoformat(selected_date)
             if parsed.isoformat() != selected_date:
                 raise ValueError
-            items = items.filter(show__datetime__date=parsed)
+            items = items.for_date(parsed)
         if show_id:
             if not show_id.isascii() or not show_id.isdigit():
                 raise ValueError

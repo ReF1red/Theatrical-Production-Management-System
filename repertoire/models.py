@@ -1,10 +1,15 @@
 from django.core.validators import MaxValueValidator
 from django.db import models
+from django.urls import reverse
+
+from .slug_utils import production_slug
 
 from models.productions import get_production_status
 
 
 class Production(models.Model):
+    slug = models.SlugField('Адрес', max_length=180, unique=True,
+                            null=True, blank=True, editable=False)
     title = models.CharField('Название', max_length=256)
     author = models.CharField('Автор', max_length=256)
     genre = models.CharField('Жанр', max_length=100)
@@ -17,6 +22,15 @@ class Production(models.Model):
         ordering = ('premiere_date', 'pk')
         verbose_name = 'постановка'
         verbose_name_plural = 'Постановки'
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if not self.slug:
+            self.slug = production_slug(self.title, self.pk)
+            super().save(update_fields=('slug',))
+
+    def get_absolute_url(self):
+        return reverse('repertoire:production_slug', args=[self.slug])
 
     def get_status(self):
         return get_production_status(
@@ -36,6 +50,8 @@ class Actor(models.Model):
     )
 
     class Meta:
+        verbose_name = 'актёр'
+        verbose_name_plural = 'Актёры'
         ordering = ('name', 'pk')
         constraints = [
             models.CheckConstraint(condition=models.Q(age__lte=120),
@@ -61,6 +77,8 @@ class Role(models.Model):
     max_age = models.PositiveSmallIntegerField('Возраст до')
 
     class Meta:
+        verbose_name = 'роль'
+        verbose_name_plural = 'Роли'
         ordering = ('pk',)
         constraints = [
             models.CheckConstraint(

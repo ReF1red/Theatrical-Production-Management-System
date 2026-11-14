@@ -1,0 +1,13 @@
+from django.contrib import admin
+
+from .models import Booking
+
+
+@admin.register(Booking)
+class BookingAdmin(admin.ModelAdmin):
+    list_display = ('id', 'show', 'seat_number', 'category', 'price', 'status')
+    list_filter = ('status', 'category', 'show__hall')
+    search_fields = ('show__production__title', 'show__hall')
+    list_select_related = ('show__production',)
+    ordering = ('-pk',)
+    list_per_page = 10

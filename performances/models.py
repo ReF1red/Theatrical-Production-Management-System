@@ -1,13 +1,15 @@
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models.lookups import GreaterThanOrEqual
+from django.utils import timezone
 
 
 class ShowQuerySet(models.QuerySet):
     def with_availability(self):
         return self.select_related('production').annotate(
             available=models.F('capacity') - models.Count(
-                'bookings', filter=models.Q(bookings__is_cancelled=False),
+                'bookings', filter=models.Q(bookings__status='active'),
             ),
         )
 
@@ -22,9 +24,21 @@ class Show(models.Model):
     capacity = models.PositiveIntegerField(
         'Вместимость', validators=[MinValueValidator(1)],
     )
+    is_large = models.GeneratedField(
+        verbose_name='Большой зал',
+        expression=models.Case(
+            models.When(
+                GreaterThanOrEqual(models.F('capacity'), models.Value(100)),
+                then=models.Value(True),
+            ),
+            default=models.Value(False), output_field=models.BooleanField(),
+        ), output_field=models.BooleanField(), db_persist=True,
+    )
     objects = ShowQuerySet.as_manager()
 
     class Meta:
+        verbose_name = 'показ'
+        verbose_name_plural = 'Показы'
         ordering = ('datetime', 'pk')
         constraints = [
             models.UniqueConstraint(fields=('hall', 'datetime'),
@@ -49,4 +63,5 @@ class Show(models.Model):
         return super().save(*args, **kwargs)
 
     def __str__(self):
-        return f'{self.production.title}, {self.datetime:%d.%m.%Y %H:%M}'
+        value = timezone.localtime(self.datetime)
+        return f'{self.production.title}, {value:%d.%m.%Y %H:%M}'
