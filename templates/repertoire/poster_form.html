@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+<a class="back-link" href="{{ production.get_absolute_url }}">← К постановке</a>
+<h1>{{ title }}</h1>
+<form method="post" enctype="multipart/form-data" class="panel">
+  {% csrf_token %}
+  {% include 'includes/form_fields.html' %}
+  <button class="btn btn-primary" type="submit">Сохранить</button>
+</form>
+{% endblock %}

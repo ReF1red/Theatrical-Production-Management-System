@@ -14,6 +14,7 @@ class Production(models.Model):
     author = models.CharField('Автор', max_length=256)
     genre = models.CharField('Жанр', max_length=100)
     premiere_date = models.DateField('Премьера')
+    poster = models.ImageField('Афиша', upload_to='posters/', blank=True)
     rehearsals_done = models.BooleanField('Репетиции завершены', default=False)
     costumes_ready = models.BooleanField('Костюмы готовы', default=False)
     scenery_ready = models.BooleanField('Декорации готовы', default=False)

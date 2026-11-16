@@ -1,11 +1,14 @@
 from django.db.models import Q
 from django.conf import settings
+from django.contrib.auth.decorators import permission_required
 from django.http import Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods
 
 from homepage.data import orm_view
 
 from . import legacy_views
+from .forms import ProductionPosterForm
 from .models import Actor, Production
 
 
@@ -62,3 +65,23 @@ def production_by_slug(request, slug):
         raise Http404
     production = get_object_or_404(Production, slug=slug)
     return production_detail(request, production.pk)
+
+
+@require_http_methods(['GET', 'HEAD', 'POST'])
+@permission_required('repertoire.change_production', login_url='admin:login')
+def edit_poster(request, production_id):
+    if settings.DATA_SOURCE != 'orm':
+        raise Http404
+    production = get_object_or_404(Production, pk=production_id)
+    form = ProductionPosterForm(
+        request.POST if request.method == 'POST' else None,
+        request.FILES if request.method == 'POST' else None,
+        instance=production,
+    )
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        return redirect(production)
+    return render(request, 'repertoire/poster_form.html', {
+        'title': 'Афиша постановки', 'section': 'productions',
+        'production': production, 'form': form,
+    })

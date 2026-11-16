@@ -7,4 +7,10 @@
 <section class="panel"><h2>О постановке</h2><dl><dt>Автор</dt><dd>{{ production.author }}</dd><dt>Жанр</dt><dd>{{ production.genre }}</dd><dt>Премьера</dt><dd>{{ production.premiere_date|date:"d.m.Y" }}</dd></dl></section></div>
 <div class="detail-grid"><section class="panel"><h2>Показы</h2><ul class="plain-list">{% for show in shows %}<li><a href="{% url 'performances:show_detail' show.id %}">{{ show.datetime|date:"d.m.Y H:i" }} · {{ show.hall }}</a></li>{% empty %}<li class="muted">Показы ещё не запланированы.</li>{% endfor %}</ul></section>
 <section class="panel"><h2>Роли и актёры</h2><ul class="plain-list">{% for item in roles %}<li><strong>{{ item.role.title }}</strong><p class="muted">Возраст {{ item.role.min_age }}–{{ item.role.max_age }}, пол {{ item.role.required_gender }}. Подходят: {{ item.actors|join:", "|default:"нет актёров" }}</p></li>{% empty %}<li class="muted">Роли ещё не добавлены.</li>{% endfor %}</ul></section></div>
+{% if orm_enabled %}
+  {% if production.poster %}<img class="img-fluid my-3" src="{{ production.poster.url }}" alt="Афиша «{{ production.title }}»" width="360">{% endif %}
+  {% if perms.repertoire.change_production %}
+    <p><a class="btn btn-outline-secondary" href="{% url 'repertoire:edit_poster' production.pk %}">Изменить афишу</a></p>
+  {% endif %}
+{% endif %}
 {% endblock %}

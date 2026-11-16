@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from .forms import ProductionPosterForm
 from .models import Actor, Production, Role
 
 
@@ -10,6 +11,9 @@ class RoleInline(admin.TabularInline):
 
 @admin.register(Production)
 class ProductionAdmin(admin.ModelAdmin):
+    form = ProductionPosterForm
+    fields = ('title', 'author', 'genre', 'premiere_date', 'poster',
+              'rehearsals_done', 'costumes_ready', 'scenery_ready', 'slug')
     list_display = ('title', 'author', 'genre', 'premiere_date')
     search_fields = ('title', 'author')
     list_filter = ('genre', 'rehearsals_done')
