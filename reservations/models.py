@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -28,6 +29,11 @@ class Booking(models.Model):
         'performances.Show', on_delete=models.PROTECT,
         related_name='bookings', verbose_name='Показ',
     )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='bookings',
+        verbose_name='Пользователь',
+    )
     seat_number = models.PositiveIntegerField(
         'Место', validators=[MinValueValidator(1)],
     )
@@ -49,6 +55,9 @@ class Booking(models.Model):
         verbose_name = 'бронирование'
         verbose_name_plural = 'Бронирования'
         ordering = ('-pk',)
+        permissions = [
+            ('cancel_booking', 'Может отменять любые бронирования'),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=('show', 'seat_number'),

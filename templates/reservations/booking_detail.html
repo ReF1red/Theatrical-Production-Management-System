@@ -6,8 +6,8 @@
 {% if orm_enabled and booking.status == 'active' %}
 <form method="post" action="{% url 'reservations:booking_cancel' booking.pk %}" class="my-3">
   {% csrf_token %}
-  <a class="btn btn-outline-secondary" href="{% url 'reservations:booking_edit' booking.pk %}">Редактировать</a>
-  <button class="btn btn-outline-danger" type="submit">Отменить бронирование</button>
+  {% if can_edit %}<a class="btn btn-outline-secondary" href="{% url 'reservations:booking_edit' booking.pk %}">Редактировать</a>{% endif %}
+  {% if can_cancel %}<button class="btn btn-outline-danger" type="submit">Отменить бронирование</button>{% endif %}
 </form>
 {% endif %}
 {% endblock %}

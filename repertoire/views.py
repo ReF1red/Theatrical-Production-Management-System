@@ -4,8 +4,11 @@ from django.contrib.auth.decorators import permission_required
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
+from django.views.generic import DetailView
+from django.utils.decorators import method_decorator
 
 from homepage.data import orm_view
+from theatre.utils import DataMixin
 
 from . import legacy_views
 from .forms import ProductionPosterForm
@@ -38,33 +41,40 @@ def productions(request):
     })
 
 
-@orm_view(legacy_views.production_detail)
-def production_detail(request, production_id):
-    production = get_object_or_404(Production, pk=production_id)
-    roles = []
-    for role in production.roles.all():
-        actors = Actor.objects.filter(
-            gender=role.required_gender,
-            age__range=(role.min_age, role.max_age),
-        ).values_list('name', flat=True)
-        roles.append({'role': role, 'actors': actors})
-    return render(request, 'repertoire/production_detail.html', {
-        'title': production.title, 'section': 'productions',
-        'production': production, 'roles': roles,
-        'shows': production.shows.all(),
-        'readiness': [
-            ('Репетиции', production.rehearsals_done),
-            ('Костюмы', production.costumes_ready),
-            ('Декорации', production.scenery_ready),
-        ],
-    })
+@method_decorator(orm_view(legacy_views.production_detail), name='dispatch')
+class ProductionDetailView(DataMixin, DetailView):
+    model = Production
+    template_name = 'repertoire/production_detail.html'
+    context_object_name = 'production'
+    pk_url_kwarg = 'production_id'
+    extra_context = {'section': 'productions'}
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        production = self.object
+        roles = []
+        for role in production.roles.all():
+            actors = Actor.objects.filter(
+                gender=role.required_gender,
+                age__range=(role.min_age, role.max_age),
+            ).values_list('name', flat=True)
+            roles.append({'role': role, 'actors': actors})
+        return self.get_mixin_context(
+            context, title=production.title, roles=roles,
+            shows=production.shows.all(),
+            readiness=[
+                ('Репетиции', production.rehearsals_done),
+                ('Костюмы', production.costumes_ready),
+                ('Декорации', production.scenery_ready),
+            ],
+        )
 
 
-def production_by_slug(request, slug):
-    if settings.DATA_SOURCE != 'orm':
-        raise Http404
-    production = get_object_or_404(Production, slug=slug)
-    return production_detail(request, production.pk)
+class ProductionSlugView(ProductionDetailView):
+    def dispatch(self, request, *args, **kwargs):
+        if settings.DATA_SOURCE != 'orm':
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
 
 
 @require_http_methods(['GET', 'HEAD', 'POST'])

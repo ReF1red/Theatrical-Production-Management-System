@@ -124,3 +124,16 @@ dd { margin: 2px 0 18px; }
 .back-to-top { position: fixed; right: 24px; bottom: 24px; background: #fffcf8; box-shadow: 0 2px 12px #28262420; }
 .back-to-top[hidden] { display: none; }
 .header-inner { flex-wrap: wrap; padding-block: 20px; }
+.account-nav { align-items: center; }
+.account-nav button { border: 0; background: transparent; }
+.account-panel { max-width: 640px; overflow-wrap: anywhere; }
+.account-panel form label { display: block; }
+.account-panel form input:not([type="hidden"]) {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.account-panel .form-text { display: block; color: var(--muted); }
+.account-panel .errorlist { color: #943d32; }
+.account-panel form button { margin-top: 10px; }

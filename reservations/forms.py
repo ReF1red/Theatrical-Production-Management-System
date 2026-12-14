@@ -19,7 +19,7 @@ SORT_CHOICES = tuple(zip(ORDERING, (
 
 class BookingFilterForm(forms.Form):
     status = forms.ChoiceField(
-        label='Статус', required=False, initial='all',
+        label='Статус', required=False, initial=Booking.Status.ACTIVE,
         choices=(('all', 'Все'), *Booking.Status.choices),
     )
     q = forms.CharField(
@@ -49,7 +49,7 @@ class BookingForm(forms.ModelForm):
         widgets = {
             'seat_number': forms.NumberInput(
                 attrs={
-                    'placeholder': 'Например, 2', 'class': 'form-control',
+                    'placeholder': 'Например, 200', 'class': 'form-control',
                 },
             ),
         }

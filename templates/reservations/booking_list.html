@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block content %}<div class="section-heading"><p class="eyebrow">Билеты</p><h1>Бронирования</h1><p class="description">Продажи и история отмен.</p></div>
+{% block content %}<div class="section-heading"><p class="eyebrow">Билеты</p><h1>{{ title }}</h1><p class="description">Продажи и история отмен.</p></div>
 <div class="metrics"><div class="metric"><strong>{{ stats.count }}</strong><span>Активных бронирований</span></div><div class="metric"><strong>{{ stats.cancelled_count }}</strong><span>Отменено</span></div><div class="metric"><strong>{{ stats.revenue|floatformat:"2u" }} ₽</strong><span>Выручка</span></div></div>
 {% if orm_enabled %}<p>Завершено: {{ stats.completed_count }}</p>{% endif %}
 {% if orm_enabled %}

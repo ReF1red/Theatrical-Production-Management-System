@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel account-panel">
+  <h1>{{ title }}</h1>
+  <p>{{ message }}</p>
+  {% if user.is_authenticated %}
+  <a href="{% url 'users:profile' %}">К профилю</a>
+  {% else %}
+  <a href="{% url 'users:login' %}">Ко входу</a>
+  {% endif %}
+</section>
+{% endblock %}

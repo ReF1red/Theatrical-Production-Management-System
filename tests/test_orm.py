@@ -21,12 +21,13 @@ SOURCE = Path(__file__).resolve().parents[1] / 'data/theatre.sqlite'
 
 
 @pytest.fixture
-def orm_data(db):
+def orm_data(db, owner_client, owner):
     before = SOURCE.read_bytes()
     with override_settings(DATA_SOURCE='orm'):
         call_command('import_pr7', source=SOURCE, stdout=StringIO())
         assert SOURCE.read_bytes() == before
-        yield Client()
+        Booking.objects.update(user=owner)
+        yield owner_client
 
 
 @pytest.mark.parametrize('url', [
@@ -60,8 +61,12 @@ def test_booking_detail_loads_relations_in_one_query(orm_data):
     with CaptureQueriesContext(connection) as queries:
         response = orm_data.get('/bookings/1/')
     assert response.status_code == 200
-    assert len(queries) == 1
-    assert 'JOIN' in queries[0]['sql']
+    booking_queries = [
+        query['sql'] for query in queries
+        if 'FROM "reservations_booking"' in query['sql']
+    ]
+    assert len(booking_queries) == 1
+    assert 'JOIN' in booking_queries[0]
 
 
 def test_crud_constraints_and_cancelled_seat(orm_data):
@@ -122,10 +127,11 @@ def test_orm_missing_objects(orm_data, url):
     assert orm_data.get(url).status_code == 404
 
 
-def test_filters_search_sort_and_pagination(orm_data):
+def test_filters_search_sort_and_pagination(orm_data, owner):
     show = Show.objects.get(pk=1)
     for seat in range(30, 51):
-        Booking.objects.create(show=show, seat_number=seat, zone=1,
+        Booking.objects.create(show=show, user=owner,
+                               seat_number=seat, zone=1,
                                category='полный', price=1000 + seat)
     url = ('/bookings/?status=active&show=1&date=2026-10-20'
            '&q=Вишнёвый&sort=price')
@@ -151,10 +157,9 @@ def test_filters_search_sort_and_pagination(orm_data):
     assert [item.title for item in genre] == ['Ревизор']
 
 
-def test_empty_database(db):
-    client = Client()
+def test_empty_database(db, owner_client):
     for url in ('/', '/productions/', '/shows/', '/bookings/', '/statistics/'):
-        assert client.get(url).status_code == 200
+        assert owner_client.get(url).status_code == 200
     assert booking_statistics()['average_price'] == 0
 
 
@@ -194,7 +199,7 @@ def test_pr10_admin(orm_data, django_user_model):
     user = django_user_model.objects.create_superuser(
         username='admin-test', password='test-password',
     )
-    assert orm_data.get('/admin/').status_code == 302
+    assert Client().get('/admin/').status_code == 302
     orm_data.force_login(user)
     for url in ('/admin/', '/admin/repertoire/production/',
                 '/admin/repertoire/actor/', '/admin/repertoire/role/',

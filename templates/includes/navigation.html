@@ -6,3 +6,16 @@
   <a class="nav-link {% if section == 'available' %}active{% endif %}" href="{% url 'performances:available' %}">Свободные места</a>
   {% if sql_enabled %}<a class="nav-link {% if section == 'statistics' %}active{% endif %}" href="{% url 'homepage:statistics' %}">Статистика</a>{% endif %}
 </nav>
+<nav class="nav account-nav" aria-label="Учётная запись">
+  {% if user.is_authenticated %}
+    {% if is_manager %}<span class="status status-ready">Менеджер</span>{% endif %}
+    <a class="nav-link" href="{% url 'users:profile' %}">Профиль</a>
+    <form method="post" action="{% url 'users:logout' %}">
+      {% csrf_token %}
+      <button class="nav-link" type="submit">Выйти</button>
+    </form>
+  {% else %}
+    <a class="nav-link" href="{% url 'users:login' %}">Войти</a>
+    <a class="nav-link" href="{% url 'users:signup' %}">Регистрация</a>
+  {% endif %}
+</nav>
